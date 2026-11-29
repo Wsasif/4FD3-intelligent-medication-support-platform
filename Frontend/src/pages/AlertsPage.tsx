@@ -9,6 +9,8 @@ import { alertHistory } from '../data/mockData';
 import { getRefillAlerts } from '../utils/alerts';
 import { formatTime, getNextDose, getTodaysDoses, timeUntil } from '../utils/schedule';
 import type { Severity } from '../types';
+import { useAuth } from '../context/useAuth';
+import { getNotificationPrefs } from '../utils/notificationPrefs';
 
 // Badge colors for each severity level.
 const badgeStyles: Record<Severity, string> = {
@@ -32,20 +34,30 @@ const typeLabels = {
 };
 
 export default function AlertsPage() {
-  const { medications, takenDoses, missedDoses, skippedDoses, markDoseTaken, interactionAlerts } = useMedications();
-  const [snoozed, setSnoozed] = useState(false);
+  const { medications, takenDoses, missedDoses, skippedDoses, markDoseTaken, markDoseSkipped, interactionAlerts } = useMedications();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { session } = useAuth();
+  const prefs = getNotificationPrefs(session?.user.id);
 
   // Work out the next dose and the alerts that are active right now
   const doses = getTodaysDoses(medications);
   const next = getNextDose(doses, [...takenDoses, ...missedDoses, ...skippedDoses]);
-  const alerts = [...interactionAlerts, ...getRefillAlerts(medications)];
+  const alerts = [
+    ...(prefs.interactionAlerts ? interactionAlerts : []),
+    ...(prefs.refillAlerts ? getRefillAlerts(medications) : []),
+  ];
 
-  // Marks the next dose as taken and clears the snooze message.
+  // Marks the next dose as taken.
   function handleTaken() {
     if (!next) return;
     void markDoseTaken(next.medication.id, next.time);
-    setSnoozed(false);
+  }
+
+  // Skips the dose being shown. The skip is saved, so the next medication appears
+  // and the skip is still there after a refresh.
+  function handleSkip() {
+    if (!next) return;
+    void markDoseSkipped(next.medication.id, next.time);
   }
 
   return (
@@ -54,7 +66,12 @@ export default function AlertsPage() {
 
       {/* Next medication card */}
       <section className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-5">
-        {next ? (
+        {!prefs.doseReminders ? (
+         <p className="text-slate-700">
+           Medication reminders are turned off. You can turn them back on in{' '}
+           <Link to="/settings" className="font-semibold text-blue-700 underline">Settings</Link>.
+         </p>
+        ) : next ? (
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <Clock size={40} className="text-blue-600" aria-hidden="true" />
@@ -85,21 +102,17 @@ export default function AlertsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setSnoozed(true)}
+                onClick={handleSkip}
+                aria-label={`Skip ${next.medication.name} at ${formatTime(next.time)}`}
                 className="rounded-lg border border-slate-300 bg-white px-5 py-3 font-semibold text-blue-800 hover:bg-slate-50"
               >
-                Snooze
-              </button>
-              {snoozed && (
-                <p role="status" className="text-sm text-slate-600">
-                  Reminder snoozed for 10 minutes.
-                </p>
-              )}
+              Skip
+             </button>
             </div>
           </div>
         ) : (
           <p className="text-lg font-semibold text-green-800">
-            All medications for today have been taken.
+            You're all caught up. There are no more doses to show for today.
           </p>
         )}
       </section>
@@ -108,7 +121,9 @@ export default function AlertsPage() {
       <section className="mb-4 flex flex-col gap-3" aria-label="Active alerts">
         {alerts.length === 0 && (
           <p className="rounded-xl border border-slate-200 bg-white p-4 text-slate-600">
-            No active alerts right now.
+            {prefs.refillAlerts || prefs.interactionAlerts
+              ? 'No active alerts right now.'
+              : 'Refill and interaction alerts are turned off in Settings.'}
           </p>
         )}
 
@@ -210,4 +225,4 @@ export default function AlertsPage() {
       </section>
     </div>
   );
-}
+}

@@ -14,6 +14,9 @@ import type { FrequencyValue } from '../utils/schedule';
 import InteractionReview from '../components/InteractionReview';
 import type { InteractionStatus } from '../components/InteractionReview';
 import type { ApiDrug } from '../utils/api';
+import {
+  LIMITS, blockNonDigitKeys, cleanText, dosageError, supplyWarnings, textError, wholeNumberError,
+} from '../utils/validation';
 
 // Everything the form collects. Inputs give us text, so numbers are kept as
 // strings here and only converted to numbers when saving.
@@ -77,7 +80,7 @@ function Field({ label, htmlFor, required, error, children }: FieldProps) {
 
 export default function AddMedicationPage() {
   const navigate = useNavigate();
-  const { addMedication } = useMedications();
+  const { addMedication, medications } = useMedications();
 
   const [step, setStep] = useState(1);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -116,6 +119,10 @@ export default function AddMedicationPage() {
       setNewTime('');
       return;
     }
+    if (form.intakeTimes.length >= LIMITS.maxTimesPerDay) {
+      setErrors(prev => ({ ...prev, intakeTimes: `You can add up to ${LIMITS.maxTimesPerDay} times per day.` }));
+      return;
+    }
     update('intakeTimes', [...form.intakeTimes, newTime].sort());
     setNewTime('');
   }
@@ -131,25 +138,35 @@ export default function AddMedicationPage() {
     const e: Errors = {};
 
     if (stepToCheck === 1) {
-      if (!form.name.trim()) e.name = 'Medication name is required.';
-      if (!form.dosage.trim()) e.dosage = 'Dosage is required (e.g. 10 mg).';
-      if (!form.condition.trim()) e.condition = 'Disease / condition is required.';
-      if (form.remaining.trim() === '') {
-        e.remaining = 'Quantity remaining is required.';
-      } else if (!/^\d+$/.test(form.remaining.trim())) {
-        e.remaining = 'Enter a whole number, 0 or higher.';
-      }
-    }
+    const nameProblem = textError(form.name, 'Medication name', LIMITS.nameMax);
+    if (nameProblem) e.name = nameProblem;
 
-    if (stepToCheck === 2) {
-      if (form.intakeTimes.length === 0) e.intakeTimes = 'Add at least one intake time.';
-      if (!/^[1-9]\d*$/.test(form.tabletsPerIntake.trim())) {
-        e.tabletsPerIntake = 'Enter a number of 1 or more.';
-      }
-      if (!form.refillThreshold) {
-        e.refillThreshold = 'Select a refill alert threshold.';
-      }
+    const dosageProblem = dosageError(form.dosage);
+    if (dosageProblem) e.dosage = dosageProblem;
+
+    const conditionProblem = textError(form.condition, 'Disease / condition', LIMITS.conditionMax);
+    if (conditionProblem) e.condition = conditionProblem;
+
+    const remainingProblem = wholeNumberError(form.remaining, 'Quantity remaining', 0, LIMITS.quantityMax);
+    if (remainingProblem) e.remaining = remainingProblem;
+
+    // Same medication and dosage already in the list
+    const sameName = (a: string, b: string) => cleanText(a).toLowerCase() === cleanText(b).toLowerCase();
+    if (!e.name && !e.dosage && medications.some(m => sameName(m.name, form.name) && sameName(m.dosage, form.dosage))) {
+      e.name = 'You already have this medication with the same dosage in your list.';
     }
+  }
+
+  if (stepToCheck === 2) {
+    if (form.intakeTimes.length === 0) e.intakeTimes = 'Add at least one intake time.';
+
+    const tabletsProblem = wholeNumberError(form.tabletsPerIntake, 'Tablets per intake', 1, LIMITS.tabletsPerIntakeMax);
+    if (tabletsProblem) e.tabletsPerIntake = tabletsProblem;
+
+    if (!form.refillThreshold) e.refillThreshold = 'Select a refill alert threshold.';
+
+    if (form.notes.length > LIMITS.notesMax) e.notes = `Notes must be ${LIMITS.notesMax} characters or fewer.`;
+  }
 
     const scheduleProblem = stepToCheck === 2 ? frequencyError(schedule) : '';
     setScheduleError(scheduleProblem);
@@ -179,16 +196,16 @@ export default function AddMedicationPage() {
     setSaving(true);
     try {
       await addMedication({
-        name: form.name.trim(),
-        dosage: form.dosage.trim(),
+        name: cleanText(form.name),
+        dosage: cleanText(form.dosage),
         tabletsPerIntake: Number(form.tabletsPerIntake),
-        condition: form.condition.trim(),
+        condition: cleanText(form.condition),
         intakeTimes: form.intakeTimes,
         remaining: Number(form.remaining),
         refillThreshold: Number(form.refillThreshold),
         pharmacyId: '',
         remindersOn: true,
-        notes: form.notes.trim() || undefined,
+        notes: cleanText(form.notes) || undefined,
         drugId: drug?.id ?? null,
         ...schedule,
       }, interactionStatus.acknowledged);
@@ -199,6 +216,13 @@ export default function AddMedicationPage() {
       setSaving(false);
     }
   }
+
+ const reviewWarnings = supplyWarnings({
+  remaining: Number(form.remaining),
+  threshold: Number(form.refillThreshold),
+  // Only for daily medications, since other schedules vary
+  dosesPerDay: schedule.frequency === 'daily' ? Number(form.tabletsPerIntake) * form.intakeTimes.length : 0,
+});
 
   return (
     <div>
@@ -254,6 +278,8 @@ export default function AddMedicationPage() {
                 id="name"
                 name="name"
                 required
+                maxLength={LIMITS.nameMax}
+                autoComplete="off"
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? 'name-error' : undefined}
                 className={inputClass}
@@ -268,6 +294,8 @@ export default function AddMedicationPage() {
                 id="dosage"
                 name="dosage"
                 required
+                maxLength={30}
+                autoComplete="off"
                 aria-invalid={Boolean(errors.dosage)}
                 aria-describedby={errors.dosage ? 'dosage-error' : undefined}
                 className={inputClass}
@@ -282,6 +310,8 @@ export default function AddMedicationPage() {
                 id="condition"
                 name="condition"
                 required
+                maxLength={LIMITS.conditionMax}
+                autoComplete="off"
                 aria-invalid={Boolean(errors.condition)}
                 aria-describedby={errors.condition ? 'condition-error' : undefined}
                 className={inputClass}
@@ -297,6 +327,10 @@ export default function AddMedicationPage() {
                 name="remaining"
                 type="number"
                 min={0}
+                max={LIMITS.quantityMax}
+                step={1}
+                inputMode="numeric"
+                onKeyDown={blockNonDigitKeys}
                 required
                 aria-invalid={Boolean(errors.remaining)}
                 aria-describedby={errors.remaining ? 'remaining-error' : undefined}
@@ -366,6 +400,10 @@ export default function AddMedicationPage() {
                 name="tabletsPerIntake"
                 type="number"
                 min={1}
+                max={LIMITS.tabletsPerIntakeMax}
+                step={1}
+                inputMode="numeric"
+                onKeyDown={blockNonDigitKeys}
                 required
                 aria-invalid={Boolean(errors.tabletsPerIntake)}
                 aria-describedby={errors.tabletsPerIntake ? 'tabletsPerIntake-error' : undefined}
@@ -402,6 +440,7 @@ export default function AddMedicationPage() {
                 id="notes"
                 name="notes"
                 rows={3}
+                maxLength={LIMITS.notesMax}
                 className={inputClass}
                 placeholder="e.g. Take with food"
                 value={form.notes}
@@ -434,6 +473,13 @@ export default function AddMedicationPage() {
                 </div>
               ))}
             </dl>
+            {reviewWarnings.length > 0 && (
+              <ul role="note" className="mt-4 list-disc space-y-1 rounded-lg bg-amber-50 p-3 pl-8 text-sm text-amber-900">
+               {reviewWarnings.map(w => (
+                 <li key={w}>{w}</li>
+               ))}
+             </ul>
+           )}
             <div className="mt-6">
               {/* key: start fresh (and clear the tick box) if the linked drug changes */}
               <InteractionReview
@@ -483,4 +529,4 @@ export default function AddMedicationPage() {
       </div>
     </div>
   );
-}
+}

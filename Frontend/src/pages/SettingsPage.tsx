@@ -1,6 +1,6 @@
-  // Settings page: profile details, notification switches, and the text size option.
-// Text size works for real (it scales the whole app). The rest only updates local
-// state for now, with TODO notes where teammates will connect the backend.
+// Settings page: profile details, notification switches, and the text size option.
+// The profile name is saved through the API. Notification choices and text size are
+// saved in the browser and apply immediately.
 
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -8,6 +8,8 @@ import { applyTextSize, getSavedTextSize } from '../utils/textSize';
 import type { TextSize } from '../utils/textSize';
 import { useAuth } from '../context/useAuth';
 import { getProfile, updateProfile } from '../utils/api';
+import { getNotificationPrefs, saveNotificationPrefs } from '../utils/notificationPrefs';
+import type { NotificationPrefs } from '../utils/notificationPrefs';
 
 interface ToggleProps {
   id: string;
@@ -77,9 +79,8 @@ export default function SettingsPage() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
 
-  const [doseReminders, setDoseReminders] = useState(true);
-  const [refillAlerts, setRefillAlerts] = useState(true);
-  const [interactionAlerts, setInteractionAlerts] = useState(true);
+  const userId = session?.user.id;
+  const [prefs, setPrefs] = useState<NotificationPrefs>(() => getNotificationPrefs(userId));
 
   const [textSize, setTextSize] = useState<TextSize>(getSavedTextSize());
   const [saved, setSaved] = useState(false);
@@ -111,6 +112,13 @@ export default function SettingsPage() {
   function changeTextSize(size: TextSize) {
     setTextSize(size);
     applyTextSize(size);
+  }
+
+  // Updates one notification switch and saves it right away.
+  function changePref(key: keyof NotificationPrefs, value: boolean) {
+    const next = { ...prefs, [key]: value };
+    setPrefs(next);
+    saveNotificationPrefs(userId, next);
   }
 
   // Shows a "saved" message for 3 seconds.
@@ -170,29 +178,35 @@ export default function SettingsPage() {
       </Section>
 
       <Section title="Notifications">
-        <div className="divide-y divide-slate-100">
-          <Toggle
-            id="doseReminders"
-            label="Medication reminders"
-            description="Remind me when it is time to take a dose."
-            checked={doseReminders}
-            onChange={setDoseReminders}
-          />
-          <Toggle
-            id="refillAlerts"
-            label="Refill alerts"
-            description="Tell me when a medication is running low."
-            checked={refillAlerts}
-            onChange={setRefillAlerts}
-          />
-          <Toggle
-            id="interactionAlerts"
-            label="Drug interaction alerts"
-            description="Warn me if two of my medications may interact."
-            checked={interactionAlerts}
-            onChange={setInteractionAlerts}
-          />
-        </div>
+       <div className="divide-y divide-slate-100">
+         <Toggle
+           id="doseReminders"
+           label="Medication reminders"
+           description="Show my next dose on the Alerts page."
+           checked={prefs.doseReminders}
+           onChange={value => changePref('doseReminders', value)}
+         />
+         <Toggle
+           id="refillAlerts"
+           label="Refill alerts"
+           description="Tell me when a medication is running low."
+           checked={prefs.refillAlerts}
+           onChange={value => changePref('refillAlerts', value)}
+         />
+         <Toggle
+           id="interactionAlerts"
+           label="Drug interaction alerts"
+           description="Warn me if two of my medications may interact."
+           checked={prefs.interactionAlerts}
+           onChange={value => changePref('interactionAlerts', value)}
+         />
+       </div>
+       {!prefs.interactionAlerts && (
+         <p role="note" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+           Interaction warnings are hidden on the Alerts page. Ask your doctor or pharmacist to
+           check your medications for interactions.
+         </p>
+       )}
       </Section>
 
       <Section title="Display">
@@ -220,11 +234,6 @@ export default function SettingsPage() {
             ))}
           </div>
         </fieldset>
-      </Section>
-
-      <Section title="Account & Security">
-        {/* TODO (team): change password, connected accounts (OAuth), delete account */}
-        <p className="text-slate-500">More account options will be added here.</p>
       </Section>
 
       <div className="flex items-center gap-4">

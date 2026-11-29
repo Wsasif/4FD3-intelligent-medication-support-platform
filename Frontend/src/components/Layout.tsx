@@ -133,7 +133,6 @@ export default function Layout() {
             <Bell aria-hidden="true" />
           </button>
           <div className="flex items-center gap-2">
-            <div className="h-9 w-9 rounded-full bg-slate-300" />
             <span className="font-medium">{session?.user.email}</span>
             <button
               type="button"
