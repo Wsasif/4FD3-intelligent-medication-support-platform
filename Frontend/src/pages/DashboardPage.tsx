@@ -3,11 +3,14 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Pill, ShieldAlert } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useMedications } from '../context/useMedications';
 import { useAuth } from '../context/useAuth';
 import { getRefillAlerts } from '../utils/alerts';
 import { formatTime, getNextDose, getTodaysDoses } from '../utils/schedule';
 import { getProfile } from '../utils/api';
+import type { AlertItem, Severity } from '../types';
 
 interface StatCardProps {
   label: string;
@@ -30,6 +33,68 @@ function StatCard({ label, value, to, warn }: StatCardProps) {
       <p className="text-sm text-slate-600">{label}</p>
       <p className="mt-1 text-3xl font-bold text-blue-900">{value}</p>
     </Link>
+  );
+}
+
+const severityStyles: Record<Severity, string> = {
+  Low: 'bg-green-100 text-green-800',
+  Medium: 'bg-amber-100 text-amber-800',
+  High: 'bg-red-100 text-red-800',
+};
+
+interface AttentionGroupProps {
+  title: string;
+  description: string;
+  alerts: AlertItem[];
+  to: string;
+  action: string;
+  icon: LucideIcon;
+  accent: string;
+}
+
+function AttentionGroup({
+  title,
+  description,
+  alerts,
+  to,
+  action,
+  icon: Icon,
+  accent,
+}: AttentionGroupProps) {
+  return (
+    <section className="rounded-lg border border-slate-200 bg-slate-50 p-4" aria-label={title}>
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <Icon className={`mt-0.5 shrink-0 ${accent}`} size={20} aria-hidden="true" />
+          <div>
+            <h3 className="font-semibold text-slate-900">{title}</h3>
+            <p className="text-sm text-slate-600">{description}</p>
+          </div>
+        </div>
+        <span className="rounded-full bg-white px-2.5 py-1 text-sm font-semibold text-slate-700" aria-label={`${alerts.length} alerts`}>
+          {alerts.length}
+        </span>
+      </div>
+
+      {alerts.length > 0 ? (
+        <ul className="mb-3 space-y-2">
+          {alerts.map(alert => (
+            <li key={alert.id} className="flex items-start justify-between gap-3 rounded-md bg-white p-3">
+              <p className="text-sm text-slate-700">{alert.message}</p>
+              <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${severityStyles[alert.severity]}`}>
+                {alert.severity}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mb-3 rounded-md bg-white p-3 text-sm text-slate-600">None right now.</p>
+      )}
+
+      <Link to={to} className="font-semibold text-blue-700 underline underline-offset-2">
+        {action}
+      </Link>
+    </section>
   );
 }
 
@@ -87,7 +152,7 @@ export default function DashboardPage() {
         <StatCard label="Refills needed" value={refillAlerts.length} to="/pharmacies" warn={refillAlerts.length > 0} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="mb-2 text-lg font-semibold">Next medication</h2>
           {next ? (
@@ -105,17 +170,33 @@ export default function DashboardPage() {
           )}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="mb-2 text-lg font-semibold">Needs attention</h2>
-          {alertCount === 0 ? (
-            <p className="text-slate-600">No alerts right now.</p>
-          ) : (
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              {[...interactionAlerts, ...refillAlerts].map(a => (
-                <li key={a.id}>{a.message}</li>
-              ))}
-            </ul>
-          )}
+        <section className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold">Needs attention</h2>
+            <p className="text-sm text-slate-600">
+              {alertCount === 0 ? 'You are all caught up.' : `${alertCount} active ${alertCount === 1 ? 'alert' : 'alerts'}`}
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <AttentionGroup
+              title="Drug interactions"
+              description="Review medication combinations"
+              alerts={interactionAlerts}
+              to="/alerts"
+              action="Review interactions"
+              icon={ShieldAlert}
+              accent="text-red-600"
+            />
+            <AttentionGroup
+              title="Refills"
+              description="Medications below their refill threshold"
+              alerts={refillAlerts}
+              to="/pharmacies"
+              action="Find a pharmacy"
+              icon={Pill}
+              accent="text-amber-600"
+            />
+          </div>
         </section>
       </div>
     </div>

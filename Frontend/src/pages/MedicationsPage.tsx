@@ -2,7 +2,7 @@
 // and a "Today's Schedule" section where doses can be ticked off as taken.
 
 import { Link } from 'react-router-dom';
-import { Plus, Check, X } from 'lucide-react';
+import { Plus, Check, Printer, X } from 'lucide-react';
 import { useMedications } from '../context/useMedications';
 import { describeFrequency, dueDaysPerDay, formatTime, getTodaysDoses, isDueOn, nextDueDate } from '../utils/schedule';
 
@@ -20,23 +20,73 @@ export default function MedicationsPage() {
     reloadMedications,
   } = useMedications();
   const doses = getTodaysDoses(medications);
+  const reportDate = new Date().toLocaleDateString(undefined, { dateStyle: 'long' });
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="print-hidden mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-blue-900">My Medications</h1>
-        <Link
-          to="/medications/new"
-          aria-label="Add a medication"
-          className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
-        >
-          <Plus size={20} aria-hidden="true" /> Add Medication
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={loading || medications.length === 0}
+            className="flex items-center gap-2 rounded-lg border border-blue-600 bg-white px-5 py-3 font-semibold text-blue-700 hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Printer size={20} aria-hidden="true" /> Print medication report
+          </button>
+          <Link
+            to="/medications/new"
+            aria-label="Add a medication"
+            className="flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
+          >
+            <Plus size={20} aria-hidden="true" /> Add Medication
+          </Link>
+        </div>
       </div>
 
-      {loading && <p role="status" className="mb-4 text-slate-600">Loading medications…</p>}
+      <section className="print-report hidden" aria-label="Printable medication report">
+        <h1>Medication Summary</h1>
+        <p>Generated on {reportDate}</p>
+        <p className="report-note">
+          This list is for reference only. Confirm medication instructions with your doctor or pharmacist.
+        </p>
+        <table>
+          <caption>Current medications and schedules</caption>
+          <thead>
+            <tr>
+              <th scope="col">Medication</th>
+              <th scope="col">Dose</th>
+              <th scope="col">Schedule</th>
+              <th scope="col">Remaining</th>
+              <th scope="col">Condition</th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {medications.map(m => (
+              <tr key={m.id}>
+                <th scope="row">
+                  {m.name} {m.dosage}
+                </th>
+                <td>{m.tabletsPerIntake} {m.tabletsPerIntake === 1 ? 'tablet' : 'tablets'} per dose</td>
+                <td>
+                  {describeFrequency(m)}
+                  {m.intakeTimes.length > 0 && ` at ${m.intakeTimes.map(formatTime).join(', ')}`}
+                </td>
+                <td>{m.remaining} {m.remaining === 1 ? 'tablet' : 'tablets'}</td>
+                <td>{m.condition || '—'}</td>
+                <td>{m.notes || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="report-footer">Keep this summary up to date and share it only with people you trust.</p>
+      </section>
+
+      {loading && <p role="status" className="print-hidden mb-4 text-slate-600">Loading medications…</p>}
       {error && (
-        <div role="alert" className="mb-4 flex items-center justify-between rounded-lg bg-red-50 p-3 text-red-800">
+        <div role="alert" className="print-hidden mb-4 flex items-center justify-between rounded-lg bg-red-50 p-3 text-red-800">
           <span>{error}</span>
           <button
             type="button"
@@ -48,12 +98,12 @@ export default function MedicationsPage() {
         </div>
       )}
 
-      <h2 className="mb-2 text-lg font-semibold">Current Medications</h2>
+      <h2 className="print-hidden mb-2 text-lg font-semibold">Current Medications</h2>
       <div
         role="region"
         aria-label="Scrollable current medications table"
         tabIndex={0}
-        className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
+        className="print-hidden overflow-x-auto rounded-xl border border-slate-200 bg-white"
       >
         <table className="w-full text-left">
           <caption className="sr-only">Current medications and refill status</caption>
@@ -135,7 +185,7 @@ export default function MedicationsPage() {
       </div>
 
       {/* Today's Schedule: one card per dose, with a circle to mark it taken */}
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
+      <section className="print-hidden mt-6 rounded-xl border border-slate-200 bg-white p-4">
         <h2 className="mb-3 text-lg font-semibold text-blue-900">Today's Schedule</h2>
         <p className="mb-3 text-sm text-slate-500">
           If you took a medication, check it off within 1 hour of its scheduled time.

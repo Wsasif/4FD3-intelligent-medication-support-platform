@@ -24,6 +24,75 @@ body { font-size: 1rem; background: #f3f8fc; }
   transform: translateY(0);
 }
 
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body {
+    background: white !important;
+    color: #0f172a;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  .print-main {
+    padding: 0 !important;
+  }
+
+  .print-report {
+    display: block !important;
+    color: #0f172a;
+    font-size: 10pt;
+  }
+
+  .print-report h1 {
+    margin-bottom: 0.25rem;
+    font-size: 20pt;
+    font-weight: 700;
+  }
+
+  .print-report p {
+    margin-bottom: 0.75rem;
+  }
+
+  .print-report .report-note,
+  .print-report .report-footer {
+    color: #475569;
+    font-size: 9pt;
+  }
+
+  .print-report table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+  }
+
+  .print-report caption {
+    margin-bottom: 0.5rem;
+    text-align: left;
+    font-weight: 700;
+  }
+
+  .print-report th,
+  .print-report td {
+    border: 1px solid #cbd5e1;
+    padding: 0.5rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .print-report thead {
+    display: table-header-group;
+  }
+
+  .print-report tr {
+    break-inside: avoid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -74,8 +74,8 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-screen">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
-      <aside className="w-60 shrink-0 border-r border-slate-200 bg-white p-4">
+      <a className="skip-link print-hidden" href="#main-content">Skip to main content</a>
+      <aside className="print-hidden w-60 shrink-0 border-r border-slate-200 bg-white p-4">
         <div className="mb-6 flex items-center gap-2 text-sm font-semibold text-blue-900">
           <HeartPulse className="text-blue-600" aria-hidden="true" />
           Patient Health Monitoring and Clinical Decision-Support Platform
@@ -98,7 +98,7 @@ export default function Layout() {
       </aside>
 
       <div className="flex-1">
-        <header className="flex items-center justify-end gap-4 border-b border-slate-200 bg-white px-6 py-3">
+        <header className="print-hidden flex items-center justify-end gap-4 border-b border-slate-200 bg-white px-6 py-3">
           <div className="flex items-center gap-2 text-sm" aria-live="polite">
             <span
               className={`h-2.5 w-2.5 rounded-full ${
@@ -143,7 +143,7 @@ export default function Layout() {
             </button>
           </div>
         </header>
-        <main id="main-content" ref={mainRef} className="p-6" tabIndex={-1}>
+        <main id="main-content" ref={mainRef} className="print-main p-6" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
